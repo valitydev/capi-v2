@@ -33,6 +33,7 @@
     create_customer_access_token_ok_test/1,
     get_customer_payments_ok_test/1,
     get_customer_payments_party_test/1,
+    get_customer_payments_without_status_test/1,
     get_customer_bank_cards_ok_test/1
 ]).
 
@@ -67,6 +68,7 @@ customer_tests() ->
         create_customer_access_token_ok_test,
         get_customer_payments_ok_test,
         get_customer_payments_party_test,
+        get_customer_payments_without_status_test,
         get_customer_bank_cards_ok_test
     ].
 
@@ -285,12 +287,36 @@ get_customer_payments_ok_test(Config) ->
         Config
     ),
     _ = capi_ct_helper_bouncer:mock_assert_party_op_ctx(<<"GetCustomerPayments">>, ?STRING, Config),
-    {ok, #{<<"result">> := [#{<<"invoiceID">> := ?STRING}]}} =
+    {ok, #{<<"result">> := [#{<<"invoiceID">> := ?STRING, <<"status">> := <<"succeeded">>}]}} =
         capi_client_customers:get_customer_payments(
             ?config(context, Config),
             ?STRING,
             #{<<"limit">> => <<"10">>}
         ).
+
+-spec get_customer_payments_without_status_test(config()) -> _.
+get_customer_payments_without_status_test(Config) ->
+    Payment = #customer_CustomerPayment{invoice_id = ?STRING, payment_id = ?STRING, created_at = ?TIMESTAMP},
+    Response = #customer_CustomerPaymentsResponse{payments = [Payment]},
+    _ = capi_ct_helper:mock_services(
+        [
+            {customer_management, fun
+                ('Get', _) ->
+                    {ok, ?CUSTOMER_STATE};
+                ('GetPayments', {?STRING, #domain_PartyConfigRef{id = ?STRING}, 10, undefined}) ->
+                    {ok, Response}
+            end}
+        ],
+        Config
+    ),
+    _ = capi_ct_helper_bouncer:mock_assert_party_op_ctx(<<"GetCustomerPayments">>, ?STRING, Config),
+    {ok, #{<<"result">> := [Result]}} =
+        capi_client_customers:get_customer_payments(
+            ?config(context, Config),
+            ?STRING,
+            #{<<"limit">> => <<"10">>}
+        ),
+    ?assertEqual(false, maps:is_key(<<"status">>, Result)).
 
 -spec get_customer_payments_party_test(config()) -> _.
 get_customer_payments_party_test(Config) ->

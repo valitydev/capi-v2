@@ -261,11 +261,18 @@ decode_metadata(Metadata) ->
     capi_handler_decoder_utils:decode_metadata(Metadata).
 
 decode_customer_payment(Payment) ->
-    #{
+    genlib_map:compact(#{
         <<"invoiceID">> => Payment#customer_CustomerPayment.invoice_id,
         <<"paymentID">> => Payment#customer_CustomerPayment.payment_id,
-        <<"createdAt">> => Payment#customer_CustomerPayment.created_at
-    }.
+        <<"createdAt">> => Payment#customer_CustomerPayment.created_at,
+        %% Payments added before statuses were tracked have none
+        <<"status">> => decode_customer_payment_status(Payment#customer_CustomerPayment.status)
+    }).
+
+decode_customer_payment_status(undefined) ->
+    undefined;
+decode_customer_payment_status(Status) when Status =:= pending; Status =:= succeeded; Status =:= failed ->
+    atom_to_binary(Status).
 
 decode_customer_bank_card(BankCardInfo) ->
     genlib_map:compact(#{

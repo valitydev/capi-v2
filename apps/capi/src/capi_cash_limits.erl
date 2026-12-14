@@ -10,9 +10,11 @@
 % - {constant, true} -> разрешено, {constant, false} -> запрещено
 % - остальные предикаты (all_of, any_of и т.д.) -> по умолчанию разрешено
 % - global_allow у провайдера при false запрещает все терминалы провайдера
+%
+% Терминалы берутся из правил роутинга платёжной организации, см. capi_routing_rules:
+% учитываются все терминалы, куда может попасть платёж магазина.
 
 -include_lib("damsel/include/dmsl_domain_thrift.hrl").
--include_lib("damsel/include/dmsl_payproc_thrift.hrl").
 -export([get_shop_limits/3]).
 
 -type processing_context() :: capi_handler:processing_context().
@@ -33,6 +35,7 @@ get_shop_limits(PartyID, ShopID, Context) ->
                     Shop#domain_ShopConfig.payment_institution,
                     PartyID,
                     ShopID,
+                    Revision,
                     Context
                 ),
             TermLimit = aggregate_terminal_limits(TerminalRefs, Currency, Context),
@@ -80,20 +83,12 @@ extract_shop_limit(#domain_TermSet{payments = Payments}, Currency) ->
     PartialRefund = range_from_selector(PartialRefundSelector, Currency),
     pick_refund_limit(Payment, PartialRefund).
 
-get_payment_terminal_refs(PiRef, PartyID, ShopID, Context) ->
+get_payment_terminal_refs(PiRef, PartyID, ShopID, Revision, Context) ->
     case capi_domain:get_payment_institution(PiRef, Context) of
-        {ok, #domain_PaymentInstitution{payment_routing_rules = Rules}} ->
-            case compute_routing_ruleset(Rules, PartyID, ShopID, Context) of
-                {ok, #domain_RoutingRuleset{decisions = {candidates, Candidates}}} ->
-                    AllowedCandidates = [
-                        C#domain_RoutingCandidate.terminal
-                     || C <- Candidates,
-                        predicate_allowed(C#domain_RoutingCandidate.allowed)
-                    ],
-                    lists:usort(AllowedCandidates);
-                _ ->
-                    []
-            end;
+        {ok, #domain_PaymentInstitution{payment_routing_rules = #domain_RoutingRules{policies = RuleSetRef}}} ->
+            VS = #{party_ref => #domain_PartyConfigRef{id = PartyID}, shop_id => ShopID},
+            GetObject = fun(Ref) -> capi_domain:get_ext(Ref, Revision, Context) end,
+            capi_routing_rules:reachable_terminals(RuleSetRef, VS, GetObject);
         _ ->
             []
     end.
@@ -104,23 +99,6 @@ predicate_allowed({all_of, List}) when is_list(List) ->
     lists:all(fun predicate_allowed/1, List);
 predicate_allowed(_) ->
     true.
-
-compute_routing_ruleset(undefined, _PartyID, _ShopID, _Context) ->
-    undefined;
-compute_routing_ruleset(#domain_RoutingRules{policies = RulesetRef}, PartyID, ShopID, Context) ->
-    Revision = capi_domain:head(),
-    Varset = #payproc_Varset{
-        party_ref = #domain_PartyConfigRef{id = PartyID},
-        shop_id = ShopID
-    },
-    #{party_client := Client, party_client_context := PartyClientContext} = Context,
-    party_client_thrift:compute_routing_ruleset(
-        RulesetRef,
-        Revision,
-        Varset,
-        Client,
-        PartyClientContext
-    ).
 
 aggregate_terminal_limits([], _Currency, _Context) ->
     undefined;

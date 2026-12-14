@@ -1542,30 +1542,8 @@ get_shops_for_party_error_test(Config) ->
 
 -spec get_shop_limits_for_party_ok_test(config()) -> ok.
 get_shop_limits_for_party_ok_test(Config) ->
+    %% Terminal 15 depends on the payment's currency, so its limit counts
     Context = ?config(context, Config),
-    TestRuleset = #domain_RoutingRuleset{
-        name = <<"mock-ruleset">>,
-        description = <<"mocked for cash limits test">>,
-        decisions =
-            {candidates, [
-                #domain_RoutingCandidate{
-                    allowed = {constant, true},
-                    terminal = #domain_TerminalRef{id = ?KZT_TERMINAL_15_ID}
-                },
-                #domain_RoutingCandidate{
-                    allowed = {constant, true},
-                    terminal = #domain_TerminalRef{id = ?KZT_TERMINAL_16_ID}
-                }
-            ]}
-    },
-    _ = capi_ct_helper:mock_services(
-        [
-            {party_management, fun('ComputeRoutingRuleset', _) ->
-                {ok, TestRuleset}
-            end}
-        ],
-        Config
-    ),
     _ = capi_ct_helper_bouncer:mock_assert_shop_op_ctx(
         <<"GetShopCashLimitsForParty">>,
         ?KZT_PARTY_ID,
@@ -1583,36 +1561,13 @@ get_shop_limits_for_party_ok_test(Config) ->
 -spec get_shop_limits_candidate_allowed_false_test(config()) -> ok.
 get_shop_limits_candidate_allowed_false_test(Config) ->
     Context = ?config(context, Config),
-    TestRuleset = #domain_RoutingRuleset{
-        name = <<"mock-ruleset">>,
-        description = <<"mocked for cash limits test">>,
-        decisions =
-            {candidates, [
-                #domain_RoutingCandidate{
-                    allowed = {constant, true},
-                    terminal = #domain_TerminalRef{id = ?KZT_TERMINAL_15_ID}
-                },
-                #domain_RoutingCandidate{
-                    allowed = {constant, false},
-                    terminal = #domain_TerminalRef{id = ?KZT_TERMINAL_16_ID}
-                }
-            ]}
-    },
-    _ = capi_ct_helper:mock_services(
-        [
-            {party_management, fun('ComputeRoutingRuleset', _) ->
-                {ok, TestRuleset}
-            end}
-        ],
-        Config
-    ),
     _ = capi_ct_helper_bouncer:mock_assert_shop_op_ctx(
         <<"GetShopCashLimitsForParty">>,
         ?KZT_PARTY_ID,
-        ?KZT_SHOP_ID,
+        ?KZT_SHOP_2_ID,
         Config
     ),
-    {ok, [Result]} = capi_client_shops:get_shop_cash_limits_for_party(Context, ?KZT_PARTY_ID, ?KZT_SHOP_ID),
+    {ok, [Result]} = capi_client_shops:get_shop_cash_limits_for_party(Context, ?KZT_PARTY_ID, ?KZT_SHOP_2_ID),
     PaymentMethod = maps:get(<<"paymentMethod">>, Result),
     ?assertEqual(<<"BankCard">>, maps:get(<<"method">>, PaymentMethod)),
     ?assertEqual([], maps:get(<<"paymentSystems">>, PaymentMethod)),
@@ -1623,32 +1578,13 @@ get_shop_limits_candidate_allowed_false_test(Config) ->
 -spec get_shop_limits_provider_blocks_terminal_test(config()) -> ok.
 get_shop_limits_provider_blocks_terminal_test(Config) ->
     Context = ?config(context, Config),
-    TestRuleset = #domain_RoutingRuleset{
-        name = <<"mock-ruleset">>,
-        description = <<"mocked for cash limits test">>,
-        decisions =
-            {candidates, [
-                #domain_RoutingCandidate{
-                    allowed = {constant, true},
-                    terminal = #domain_TerminalRef{id = ?KZT_TERMINAL_17_ID}
-                }
-            ]}
-    },
-    _ = capi_ct_helper:mock_services(
-        [
-            {party_management, fun('ComputeRoutingRuleset', _) ->
-                {ok, TestRuleset}
-            end}
-        ],
-        Config
-    ),
     _ = capi_ct_helper_bouncer:mock_assert_shop_op_ctx(
         <<"GetShopCashLimitsForParty">>,
         ?KZT_PARTY_ID,
-        ?KZT_SHOP_ID,
+        ?KZT_SHOP_3_ID,
         Config
     ),
-    ?assertMatch({ok, []}, capi_client_shops:get_shop_cash_limits_for_party(Context, ?KZT_PARTY_ID, ?KZT_SHOP_ID)).
+    ?assertMatch({ok, []}, capi_client_shops:get_shop_cash_limits_for_party(Context, ?KZT_PARTY_ID, ?KZT_SHOP_3_ID)).
 
 -spec create_webhook_ok_test(config()) -> _.
 create_webhook_ok_test(Config) ->

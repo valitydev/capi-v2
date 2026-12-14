@@ -35,10 +35,14 @@
 
 -define(KZT_PARTY_ID, <<"95a158c2-343a-40c9-b690-247dbee3fa40">>).
 -define(KZT_SHOP_ID, <<"bbe49f63-0ff8-4cc4-99e8-00892a683cec">>).
+-define(KZT_SHOP_2_ID, <<"6a1f0f43-2f5d-4c55-9d1f-6c86c5f1e0a2">>).
+-define(KZT_SHOP_3_ID, <<"0d6b7f1c-8e3a-4b8f-a5d4-2f0c9e7b4a61">>).
 -define(KZT_PI_ID, 100).
 -define(KZT_TERMS_ID, 1000).
 -define(KZT_RULESET_ID, 1059).
 -define(KZT_PROHIBITIONS_ID, 1060).
+-define(KZT_SHOP_RULESET_ID, 1061).
+-define(KZT_SHOP_2_RULESET_ID, 1062).
 -define(KZT_PROVIDER_8_ID, 8).
 -define(KZT_PROVIDER_9_ID, 9).
 -define(KZT_PROVIDER_10_ID, 10).
@@ -662,6 +666,35 @@
     {failed, #domain_InvoicePaymentFailed{failure = {failure, #domain_Failure{code = <<"error_code">>}}}}
 ).
 
+-define(KZT_SHOP_IS(ShopID),
+    {condition,
+        {party, #domain_PartyCondition{
+            party_ref = #domain_PartyConfigRef{id = ?KZT_PARTY_ID},
+            definition = {shop_is, ShopID}
+        }}}
+).
+
+-define(KZT_SHOP_OBJECT(ID),
+    {shop_config, #domain_ShopConfigObject{
+        ref = #domain_ShopConfigRef{id = ID},
+        data = #domain_ShopConfig{
+            name = ?STRING,
+            block = ?BLOCKING,
+            suspension = ?SUSPENTION,
+            payment_institution = #domain_PaymentInstitutionRef{id = ?KZT_PI_ID},
+            terms = #domain_TermSetHierarchyRef{id = ?KZT_TERMS_ID},
+            account = #domain_ShopAccount{
+                currency = #domain_CurrencyRef{symbolic_code = ?KZT},
+                settlement = ?INTEGER,
+                guarantee = ?INTEGER
+            },
+            party_ref = #domain_PartyConfigRef{id = ?KZT_PARTY_ID},
+            location = ?SHOP_LOCATION,
+            category = #domain_CategoryRef{id = ?INTEGER}
+        }
+    }}
+).
+
 -define(ALL_OBJECTS, #{
     {category, #domain_CategoryRef{id = ?INTEGER}} =>
         {category, #domain_CategoryObject{
@@ -799,6 +832,48 @@
             ref = #domain_RoutingRulesetRef{id = ?KZT_RULESET_ID},
             data = #domain_RoutingRuleset{
                 name = ?STRING,
+                entries = [
+                    #domain_RoutingEntry{
+                        allowed = ?KZT_SHOP_IS(?KZT_SHOP_ID),
+                        target = {ruleset, #domain_RoutingRulesetRef{id = ?KZT_SHOP_RULESET_ID}}
+                    },
+                    #domain_RoutingEntry{
+                        allowed = ?KZT_SHOP_IS(?KZT_SHOP_2_ID),
+                        target = {ruleset, #domain_RoutingRulesetRef{id = ?KZT_SHOP_2_RULESET_ID}}
+                    },
+                    #domain_RoutingEntry{
+                        allowed = ?KZT_SHOP_IS(?KZT_SHOP_3_ID),
+                        target = {terminal, #domain_TerminalRef{id = ?KZT_TERMINAL_17_ID}}
+                    }
+                ]
+            }
+        }},
+
+    {routing_rules, #domain_RoutingRulesetRef{id = ?KZT_SHOP_RULESET_ID}} =>
+        {routing_rules, #domain_RoutingRulesObject{
+            ref = #domain_RoutingRulesetRef{id = ?KZT_SHOP_RULESET_ID},
+            data = #domain_RoutingRuleset{
+                name = ?STRING,
+                decisions =
+                    {candidates, [
+                        %% Depends on the payment, so it may be reached
+                        #domain_RoutingCandidate{
+                            allowed = {condition, {currency_is, #domain_CurrencyRef{symbolic_code = ?KZT}}},
+                            terminal = #domain_TerminalRef{id = ?KZT_TERMINAL_15_ID}
+                        },
+                        #domain_RoutingCandidate{
+                            allowed = {constant, true},
+                            terminal = #domain_TerminalRef{id = ?KZT_TERMINAL_16_ID}
+                        }
+                    ]}
+            }
+        }},
+
+    {routing_rules, #domain_RoutingRulesetRef{id = ?KZT_SHOP_2_RULESET_ID}} =>
+        {routing_rules, #domain_RoutingRulesObject{
+            ref = #domain_RoutingRulesetRef{id = ?KZT_SHOP_2_RULESET_ID},
+            data = #domain_RoutingRuleset{
+                name = ?STRING,
                 decisions =
                     {candidates, [
                         #domain_RoutingCandidate{
@@ -806,7 +881,7 @@
                             terminal = #domain_TerminalRef{id = ?KZT_TERMINAL_15_ID}
                         },
                         #domain_RoutingCandidate{
-                            allowed = {constant, true},
+                            allowed = {constant, false},
                             terminal = #domain_TerminalRef{id = ?KZT_TERMINAL_16_ID}
                         }
                     ]}
@@ -1193,25 +1268,9 @@
             }
         }},
 
-    {shop_config, #domain_ShopConfigRef{id = ?KZT_SHOP_ID}} =>
-        {shop_config, #domain_ShopConfigObject{
-            ref = #domain_ShopConfigRef{id = ?KZT_SHOP_ID},
-            data = #domain_ShopConfig{
-                name = ?STRING,
-                block = ?BLOCKING,
-                suspension = ?SUSPENTION,
-                payment_institution = #domain_PaymentInstitutionRef{id = ?KZT_PI_ID},
-                terms = #domain_TermSetHierarchyRef{id = ?KZT_TERMS_ID},
-                account = #domain_ShopAccount{
-                    currency = #domain_CurrencyRef{symbolic_code = ?KZT},
-                    settlement = ?INTEGER,
-                    guarantee = ?INTEGER
-                },
-                party_ref = #domain_PartyConfigRef{id = ?KZT_PARTY_ID},
-                location = ?SHOP_LOCATION,
-                category = #domain_CategoryRef{id = ?INTEGER}
-            }
-        }}
+    {shop_config, #domain_ShopConfigRef{id = ?KZT_SHOP_ID}} => ?KZT_SHOP_OBJECT(?KZT_SHOP_ID),
+    {shop_config, #domain_ShopConfigRef{id = ?KZT_SHOP_2_ID}} => ?KZT_SHOP_OBJECT(?KZT_SHOP_2_ID),
+    {shop_config, #domain_ShopConfigRef{id = ?KZT_SHOP_3_ID}} => ?KZT_SHOP_OBJECT(?KZT_SHOP_3_ID)
 }).
 
 -define(USER_INTERACTION,
@@ -1550,7 +1609,8 @@
 -define(CUSTOMER_PAYMENT, #customer_CustomerPayment{
     invoice_id = ?STRING,
     payment_id = ?STRING,
-    created_at = ?TIMESTAMP
+    created_at = ?TIMESTAMP,
+    status = succeeded
 }).
 
 -define(CUSTOMER_PAYMENTS_RESPONSE, #customer_CustomerPaymentsResponse{
